@@ -12,3 +12,6 @@
 .Rproj.user/
 __pycache__/
 /outputs/generated/
+
+# Figure exports selected for publication
+!/outputs/figures/**/*.png
