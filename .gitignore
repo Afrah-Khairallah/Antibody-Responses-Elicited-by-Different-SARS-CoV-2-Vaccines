@@ -1,0 +1,14 @@
+# Local study inputs and unpublished outputs
+*.csv
+*.tsv
+*.xlsx
+*.docx
+*.zip
+*.png
+*.pdf
+*.rds
+*.RData
+*.Rhistory
+.Rproj.user/
+__pycache__/
+/outputs/generated/

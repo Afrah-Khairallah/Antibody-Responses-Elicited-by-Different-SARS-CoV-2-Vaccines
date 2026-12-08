@@ -1,0 +1,464 @@
+# SCATTER PLOTS BY MONTHS OF VACCINATION
+## Remove variables in global environment
+rm(list = ls())
+
+## Install packages
+# install.packages("pacman")
+# install.packages("dplyr")
+# install.packages("ggplot2")
+# install.packages("reshape2")
+# install.packages("rstatix")
+# install.packages("ggpubr")
+#install.packgaes("vioplot")
+#install.packgaes("tidyr")
+#install.packages("psych")
+#install.packages("ggpubr")
+## Import packages
+pacman::p_load(ggpubr,psych,tidyr,dplyr, ggplot2, ggthemes, grid, rstatix, ggpubr,vioplot)
+setwd("C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/data/processed")
+output_dir <- "C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/outputs/figures"
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+#####################Extract data(I/O files)###########################################################################
+dat<-read.csv("microneutralisation_master.csv")
+#select(Vaccine, D614G,cov_q18_covid_diagno,cov_18c_whendiagnosis,) %>%
+dat <- dat %>%
+  mutate(Vaccine = if_else(Vaccine == "Pfizer","BNT162b2",
+                           if_else(Vaccine == "Sinovac", "CoronaVac",
+                                   if_else(Vaccine=="Johnson & Johnson","Ad26.COV2.S",
+                                           if_else(Vaccine=="AstraZeneca","ChAdOx1-S",Vaccine)))))
+#######################################functions###################################Theme to generate Publication quality figures 
+theme_Publication <- function(base_size = 20, base_family = "helvetica",face = "bold") {
+  theme_foundation(base_size = base_size, base_family = base_family) +
+    theme(
+      plot.title = element_text(face = "bold", size = rel(1.6), hjust = 0.5,vjust = 5),
+      text = element_text(face = "bold", colour = "black"),
+      panel.background = element_rect(fill = "white",colour = NA),
+      plot.background = element_rect(fill = "white",colour = NA),
+      panel.border = element_rect(colour = NA),
+      axis.title = element_text(face = "bold", size = rel(1.6)),
+      axis.title.y = element_text(face="bold",angle = 90, vjust = 2),
+      axis.title.x = element_text(vjust = -0.5),
+      axis.text.x = element_text(face = "bold",angle = 0,vjust = 1,hjust = 0.5,size=26,colour = "black"),
+      axis.text.y = element_text(face = "bold",size=26,colour = "black"), 
+      strip.text.x = element_text(
+        size = 24, color = "black", face = "bold",vjust = 1),
+      strip.text.y = element_text(size = 20, color = "black", face = "bold.italic"),
+      strip.background.x = element_rect(color="black", fill="white", size=2, linetype="solid"),
+      axis.line = element_line(colour = "black",size=1),
+      axis.ticks = element_line(),
+      axis.text = element_text(size = 20, face = "bold",colour = "black"),
+      panel.grid.major = element_line(colour = "#f0f0f0"),
+      panel.grid.minor = element_blank(),
+      legend.key = element_rect(colour = NA),
+      legend.position = "top",#changed to be in top
+      legend.direction = "horizontal",
+      legend.key.size = unit(0.8, "cm"),#changed
+      legend.margin = margin(0, 0, 0, 0, unit = "cm"),
+      legend.title = element_blank(),
+      legend.text = element_text(face="bold",size=25),
+      plot.margin = unit(c(10, 5, 5, 5), "mm"),
+      strip.background = element_rect(colour = "white", fill = "white"),
+      strip.text = element_text(face = "bold")
+    )
+}
+# Converts scientific to notation from 1e02 format to 10^2
+scientific <- function(l) {
+  # turn in to character string in scientific notation
+  l <- format(l, scientific = TRUE)
+  # quote the part before the exponent to keep all the digits
+  l <- gsub("^(.*)e\\+", "e", l)
+  # turn the 'e+' into plotmatHigh format
+  l <- gsub("e", "10^", l)
+  # return this as an expression
+  parse(text=l)
+}
+
+decimal <- function(data, column) {
+  data <- data %>%
+    mutate(
+      label = paste0("p = ", formatC(round({{ column }} + 1e-10, 2), format = "f", digits = 2))
+    )
+  return(data)
+}
+#create a new column months which combines the <3months and >3months 
+
+dat$months_new <- ifelse(dat$months == "<3months", "<3months", ">3months")
+# Create a new column for vaccination period grouping
+# Set the correct factor levels for 'months_new'
+dat$months_new <- factor(dat$months_new, levels = c("<3months", ">3months"))
+#seting the correct levels for vaccine
+dat$Vaccine<- factor(dat$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+
+###########################creating new columns and anootating >6months###############
+#defining the conditions for segement line / gropuing each facet
+
+# Add an empty column using mutate
+dat <- dat %>%  mutate(new_column = NA) 
+# Creates a new column 'new_column' filled with NA values
+
+## Read file
+
+dat$new_column <- ifelse(dat$months_new == "<3months", "<3months", ">3 months")
+
+############################################selecting relevant columns###########################################
+
+df <- dat %>% select(Vaccine,months_new,D614G,cov_scrlog_q3_sex)
+
+fvalue<- df%>%
+  select(Vaccine,D614G,months_new) 
+fvalue<-df%>%filter(df$months_new !=">=6 months")
+
+df_long <- fvalue %>%
+  pivot_longer(
+    cols = c(D614G),  # Columns to combine
+    names_to = "Variant",              # New column for virus types
+    values_to = "FRNT50_Value"            # Combined values under one column
+  )
+
+print(df_long)
+################################geom means########################################
+geom_means <- df_long %>%
+  group_by(cov_scrlog_q3_sex, Vaccine) %>%
+  summarise(
+    Geometric_mean = exp(mean(log(FRNT50_Value))),
+    ymin = exp(mean(log(FRNT50_Value)) - sd(log(FRNT50_Value))),
+    ymax = exp(mean(log(FRNT50_Value)) + sd(log(FRNT50_Value))),
+    .groups = 'drop'  # Avoid warning about grouped data
+  )
+column <- "cov_scrlog_q3_sex"
+reference <- "Female"
+# Define reference and compute reciprocal fold changes
+geom_means <- geom_means %>%
+  group_by(Vaccine) %>%
+  mutate(
+    Ref_mean = Geometric_mean[!!sym(column) == reference],
+    Fold_change_raw = Geometric_mean / Ref_mean,
+    Fold_change = ifelse(Fold_change_raw < 1, 1/Fold_change_raw, Fold_change_raw),
+    Fold_change_label = ifelse(!!sym(column) == reference,
+                               paste0(round(Geometric_mean,0)),
+                               paste0(round(Geometric_mean,0)," (",round(Fold_change,2),"x)"))
+  ) %>%
+  ungroup()
+
+
+# Merge the calculated ymin and ymax back into the original df_long
+df_long <- df_long %>%
+  left_join(geom_means %>% select(cov_scrlog_q3_sex, Vaccine, ymin, ymax), 
+            by = c("cov_scrlog_q3_sex", "Vaccine"))
+#df_long <- factor(df_long, levels = c("Male","Female"))
+## Choose colors
+colours <- c("Female" = "#B54AA6", "Male" = "#4AB559")
+
+########################################GRAPH PLOTTING#####################
+# Perform pairwise Wilcoxon tests to determine statistical significance between groups
+stat.test <- df_long %>%
+  group_by(Vaccine)%>%
+  wilcox_test(FRNT50_Value ~ cov_scrlog_q3_sex, ref.group = "Male") 
+stat.test<-decimal(stat.test,p)
+#stat.test <- stat.test%>% mutate(p2= round(p,2),label=paste0("p -",nsmall=2)) #created a column that rounds up the P column
+
+# Convert p-values to scientific notation
+#stat.test <- stat.test%>%
+
+### Add positioning
+stat.test <- stat.test %>%
+  add_xy_position(x = "cov_scrlog_q3_sex", dodge = 3, y.trans = log10, step.increase = 0.3)
+stat.test <- stat.test %>%
+  add_xy_position(x = "cov_scrlog_q3_sex", dodge = 0.75, y.trans = log10, step.increase = 0.5)
+
+#############################Segment data ###########################################
+geom_segment_data <- data.frame(
+  x =c((1.11-0.038),(1.11-0.038),(1.11-0.038),(1.11-0.038)), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
+  xend = c((0.89+0.04),(0.89+0.04),(0.89+0.04),(0.89+0.04)),
+  y =  c(171,175,146, 130),    #=Geometric mean, Ensure this is of the same size as x, in terms of matrix size [n][n]
+  yend = c(171,175,146, 130),
+  FRNT50_VALUE_TYPE=c("Female"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
+)
+geom_segment_data_2 <- data.frame(
+  x =c((2.11-0.05),(2.11-0.05),(2.1-0.05),(2.1-0.05)), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
+  xend = c((1.9+0.04),(1.9+0.04),(1.9+0.04),(1.9+0.04)),
+  y =  c(176,164,128, 130),    # Ensure this is of the same length as x
+  yend =   c(176,164,128, 130),
+  FRNT50_VALUE_TYPE=c("Male"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
+)
+#Set correct factor levels for geom_segment_data
+geom_segment_data$Vaccine <- factor(geom_segment_data$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+#geom_segment_data$FRNT50_VALUE_TYPE <- factor(geom_segment$FRNT50_VALUE_TYPE, levels = c("<HIV -", "PLWH"))
+
+#Set correct factor levels for geom_segment_data
+geom_segment_data_2$Vaccine <- factor(geom_segment_data$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+#########################BNT162b2###############################################################
+annotation_df<- data.frame(
+  x = c(1, 1.3,2,2.3),                        # x positions for each annotation
+  y = c(55000,1,55000,1),                # y positions for each annotation
+  label = c("171","(n=20)","176 (1.03x)","(n=19)"),            # labels for each point
+  Vaccine = "BNT162b2",            # specify vaccine facet (change as needed)
+  cov_scrlog_q3_sex = c("Female", "Female","Male", "Male")  # specify FRNT50 type
+)
+#Set correct factor levels for geom_segment_data
+annotation_df$Vaccine <- factor(annotation_df$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+annotation_df$cov_scrlog_q3_sex <- factor(annotation_df$cov_scrlog_q3_sex, levels = c("Female","Male"))
+#Set correct factor levels for geom_segment_data
+annotation_df$Vaccine <- factor(annotation_df$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+########################Ad26.COV2.S################################################
+annotation_df_1 <- data.frame(
+  x = c(1, 1.3,2,2.3),                       # x positions for each annotation
+  y = c(55000,1,55000,1),               # y positions for each annotation
+  label = c("175","(n=52)","164(1.06x)","(n=11)"),            # labels for each point
+  Vaccine = "Ad26.COV2.S",            # specify vaccine facet (change as needed)
+  cov_scrlog_q3_sex = c("Female", "Female","Male", "Male") # specify FRNT50 type
+)
+#Set correct factor levels for geom_segment_data
+annotation_df_1$Vaccine <- factor(annotation_df_1$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+annotation_df_1$cov_scrlog_q3_sex <- factor(annotation_df_1$cov_scrlog_q3_sex, levels = c("Female","Male"))
+#######################ChAdOx1-S####################################
+annotation_df_2 <- data.frame(
+  x = c(1, 1.3,2,2.3),                        # x positions for each annotation
+  y = c(55000,1,55000,1),                # y positions for each annotation
+  label = c("146","(n=55)","128(1.14x)","(n=21)"),            # labels for each point
+  Vaccine = "ChAdOx1-S",            # specify vaccine facet (change as needed)
+  cov_scrlog_q3_sex = c("Female", "Female","Male", "Male")  # specify FRNT50 type, typically this should be of the x value variables for some reason it works
+)
+#Set correct factor levels for geom_segment_data
+annotation_df_2$Vaccine <- factor(annotation_df_2$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+annotation_df_2$cov_scrlog_q3_sex <- factor(annotation_df_2$cov_scrlog_q3_sex, levels = c("Female","Male"))
+########################CoronaVac###############################################################
+annotation_df_3 <- data.frame(
+  x = c(1, 1.3,2,2.3),                       # x positions for each annotation
+  y = c(55000,1,55000,1),               # y positions for each annotation
+  label = c("130","(n=56)", "130(1x)","(n=21)"),            # labels for each point
+  Vaccine = "CoronaVac",            # specify vaccine facet (change as needed)
+  cov_scrlog_q3_sex = c("Female", "Female","Male", "Male")  # specify FRNT50 type
+)
+#Set correct factor levels for geom_segment_data
+annotation_df_3$Vaccine <- factor(annotation_df_3$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+annotation_df_3$cov_scrlog_q3_sex <- factor(annotation_df_3$cov_scrlog_q3_sex, levels = c("Female","Male"))
+
+#############################Create the faceted scatter plot##################################
+#stat.test<-decimal(stat.test,p)
+#stat.test$p_label <- paste0("p = ", signif(stat.test$p2, 2))
+ggplot(df_long, aes(x = cov_scrlog_q3_sex, y = FRNT50_Value, color = cov_scrlog_q3_sex)) +
+  geom_jitter(
+    aes(fill = cov_scrlog_q3_sex,name = NULL),
+    width = 0.15,     # controls horizontal spread
+    height = 0,
+    shape = 21,
+    size = 8,
+    stroke = 1,
+    alpha = 0.9,
+    color = "black"
+  )+
+  facet_wrap(~ Vaccine) +
+  labs(
+    title = NULL,
+    x = "Vaccine and Sex",
+    y = bquote(bold("FRNT"[50]*"")),
+    colour=NULL
+  ) +
+  scale_y_continuous(
+    trans = "log10",
+    limits = c(1,190000),
+    breaks=c(1,10,100,1000,10000,100000),
+    labels = scientific
+  ) +
+  geom_hline(yintercept = 10, linetype = "dashed", color = "red") +
+  theme_Publication() +
+  guides(color = guide_legend(override.aes = list(size = 20))) + #this overides the size of the legend circles
+  geom_errorbar(
+    data = geom_means,
+    aes(x = cov_scrlog_q3_sex, y = Geometric_mean, ymin = ymin, ymax = ymax),
+    position = position_dodge(width = 0.75),
+    width = 0.2,
+    size = 0.5,
+    color = "gray20"
+  )+
+  ###################################Modify the geom_segment call###########################
+geom_segment(
+  data = geom_segment_data,
+  aes(x = x, xend = xend, y = y, yend = yend),
+  position = position_dodge(width = 0.75),
+  color = "black", size = 1.2
+)+
+  geom_segment(
+    data = geom_segment_data_2,
+    aes(x = x, xend = xend, y = y, yend = yend),
+    position = position_dodge(width = 0.75),
+    color = "black", size = .2
+  )+
+  # Fill colours
+  scale_fill_manual(values = colours, name=NULL) +
+  scale_colour_manual(values = colours,name= NULL) +
+  ####################create the text on each facet graph########################
+geom_text(
+  data = annotation_df,
+  aes(x = x, y = y, label = label),
+  inherit.aes = FALSE, color = "black", size = 8,fontface="bold"
+)+
+  geom_text(
+    data = annotation_df_1,
+    aes(x = x, y = y, label = label),
+    inherit.aes = FALSE, color = "black", size = 8,fontface="bold"
+  )+
+  geom_text(
+    data = annotation_df_2,
+    aes(x = x, y = y, label = label),
+    inherit.aes = FALSE, color = "black", size = 8,fontface="bold"
+  )+
+  geom_text(
+    data = annotation_df_3,
+    aes(x = x, y = y, label = label),
+    inherit.aes = FALSE, color = "black", size = 8,fontface="bold"
+  )+
+  # Significance
+  stat_pvalue_manual(stat.test, label = "label",tip.length = 0.03, 
+                     hjust = 0.55, vjust = -0.25,y.position = 5.1, size=8,  bracket.size = 0.9,
+                     fontface="bold")
+
+## Save plot
+ggsave(file.path(output_dir, "figure_S4_D614G_GENDER.png"), width = 12, height = 12, dpi = 900, bg = "white")
+
+
+###############################frequency plots#############################################################################################
+
+
+df_long <- df_long %>%
+  mutate(
+    LOD = 
+      ifelse(FRNT50_Value <= 10, "non_responder", "responder")
+  )
+
+
+
+# all_vaccines <- c(
+#   "Ad26.COV2.S",
+#   "ChAdOx1-S",
+#   "CoronaVac",
+#   "BNT162b2"  # example zero-count vaccine
+# )
+# f$Vaccine <- factor(f$Vaccine, levels = all_vaccines)
+# f2$Vaccine <- factor(f2$Vaccine, levels = all_vaccines)
+
+## Calculate n values per vaccine
+count_values <- df_long %>%
+  group_by(Vaccine, cov_scrlog_q3_sex,LOD,.drop = FALSE) %>%
+  summarise(
+    n = n(),
+    .groups = "drop"
+  )
+
+
+count_values <- count_values %>%
+  pivot_wider(
+    names_from  = LOD,
+    values_from = n,
+    values_fill = 0
+  )
+#count_values <- count_values %>%select(-responder)
+count_matrix <- count_values %>%
+  
+  select(non_responder, responder) %>%
+  mutate(across(everything(), as.numeric)) %>%
+  as.matrix()
+
+rownames(count_matrix) <- c(count_values$Vaccine)
+colnames(count_matrix) <- c("Non_responder", "Responder")
+
+#############################fischer test per vaccine###################################
+
+
+pval_df <- data.frame(
+  Vaccine = character(),
+  p_value = numeric(),
+  stringsAsFactors = FALSE
+)
+
+n <- 0
+
+while ((2 + n) <= nrow(count_matrix)) {
+  
+  sub_mat <- count_matrix[(1 + n):(2 + n), , drop = FALSE]
+  vaccine <- rownames(sub_mat)[1]   # assuming both rows belong to same vaccine
+  
+  p_val <- fisher.test(sub_mat)$p.value
+  
+  pval_df <- rbind(
+    pval_df,
+    data.frame(Vaccine = vaccine, p_value = p_val)
+  )
+  
+  n <- n + 2
+}
+
+pval_df<-pval_df%>% mutate(
+  p.label = paste0("p = ", signif(p_value, 2))
+)
+
+
+
+df_ranges <-count_values  %>%select(-non_responder)%>%
+  group_by(Vaccine) %>%
+  summarise(
+    x = 2,   
+    y_min = 25,
+    .groups = "drop"
+  )
+
+df_annotate <- pval_df %>%
+  left_join(df_ranges, by = "Vaccine") %>%
+  mutate(
+    x = x ,
+    y = y_min
+  )
+
+#########creating a total column and then getting percentages
+count_values <- count_values |>
+  mutate(row_total = non_responder + responder)
+count_values <- count_values |>
+  mutate(
+    non_responder_perc = signif(100 * non_responder / row_total, 2)
+  )
+count_values$Vaccine <- factor(count_values$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+df_annotate$Vaccine <- factor(df_annotate$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
+
+
+#####################histogram###############################
+
+ggplot(count_values, aes(x = cov_scrlog_q3_sex, y = non_responder_perc, fill = cov_scrlog_q3_sex)) +
+  geom_bar(stat = "identity", color = "black", linewidth = 0.8) +
+  facet_wrap(~ Vaccine) +
+  scale_fill_manual(values = colours) +
+  geom_text(
+    aes(label = paste0(non_responder_perc, "%","(n=",non_responder," )")),
+    #aes(label = non_responder),
+    vjust = -0.3,
+    size = 8,
+    fontface = "bold"
+  ) +
+  labs(
+    x = NULL,
+    y = "Freq. non-responders (%)",
+    size=20,
+    fill = NULL   
+  ) +
+  theme_Publication()+
+  # theme_minimal() +
+  theme(axis.text.x = element_text(size=28,angle = 0, hjust = 0.3,face="bold",colour = "black"),axis.text.y = element_text(size=26,colour = "black"), axis.title = element_text(size = 30))+
+  ## ⬇️ Annotation in a white box so dots/lines don’t obscure it
+  geom_label(
+    data = df_annotate,
+    aes(x = x, y = y, label =p.label),
+    inherit.aes = FALSE,
+    hjust = 0.5,
+    vjust = 0.8,
+    size = 8,
+    fontface = "bold",
+    color = "black",
+    fill = "white",
+    label.size = 0,                 # set to 0 for no border
+    label.padding = unit(0.25, "lines")
+  )
+
+ggsave(file.path(output_dir, "figure_S4_Histogram_non_responder_S4_D614G_GENDER.png"),  width = 12, height = 12, dpi = 900, bg = "white")
+
+
