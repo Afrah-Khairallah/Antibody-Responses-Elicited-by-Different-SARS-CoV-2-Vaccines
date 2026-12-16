@@ -7,7 +7,7 @@ R scripts for the manuscript figures and analyses of SARS-CoV-2 neutralising ant
 Use R with the packages declared in each script and in `scripts/00_setup.R`. From the project root, run a script with Rscript, or open it in RStudio and source it from the top.
 
 ~~~powershell
-Rscript scripts/Figure_2_regression_by_vaccine.R
+Rscript scripts/Figure_2_regression_by_vaccine.R.
 ~~~
 
 All figure scripts source [scripts/00_setup.R](scripts/00_setup.R). It defines the input and output directories. Set these environment variables before running a script if you need to use another location.
