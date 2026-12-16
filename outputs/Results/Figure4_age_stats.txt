@@ -1,0 +1,26 @@
+# A tibble: 1 × 6
+  .y.              p p.adj p.format p.signif method        
+  <chr>        <dbl> <dbl> <chr>    <chr>    <chr>         
+1 FRNT50_D614G 0.185  0.18 0.18     ns       Kruskal-Wallis
+# A tibble: 3 × 8
+  .y.          group1 group2      p p.adj p.format p.signif method  
+  <chr>        <chr>  <chr>   <dbl> <dbl> <chr>    <chr>    <chr>   
+1 FRNT50_D614G 0-20   21-40  0.0455 0.068 0.045    *        Wilcoxon
+2 FRNT50_D614G 0-20   41-60  0.0353 0.068 0.035    *        Wilcoxon
+3 FRNT50_D614G 0-20   61-80  0.0952 0.095 0.095    ns       Wilcoxon
+
+=============================================
+TREND TESTS: does FRNT50 decline with age?
+n used = 255 
+=============================================
+
+(1) Spearman (continuous age, one-sided 'less'):
+    rho = -0.107   p = 0.0437 
+
+(2) Jonckheere-Terpstra (base-R permutation, 'decreasing'):
+    JT = 8153.5   p = 0.212   ( 10000 permutations )
+
+(3) Linear model, log10(FRNT50) ~ age:
+    fold-change per decade = 0.852   (95% CI 0.677 - 1.072 )
+    p = 0.172 
+    (a fold-change < 1 means titers fall as age rises)
