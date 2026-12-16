@@ -1,6 +1,6 @@
 # SARS-CoV-2 microneutralisation analysis workflow
 
-R scripts for the manuscript figures and analyses of SARS-CoV-2 neutralising antibody titres (FRNT50). **Contributors** Afrah Khairallah and Shannon Ramkistan. The regression analyses were documented by Afrah Khairallah.
+R scripts for the manuscript figures and analyses of SARS-CoV-2 neutralising antibody titres (FRNT50). **Contributors** Afrah Khairallah and Shannon Ramkistan. Afrah Khairallah contributed the regression and age-group analyses for Figures 2, 4, S3, S6, and S8.
 
 ## Run a figure
 
