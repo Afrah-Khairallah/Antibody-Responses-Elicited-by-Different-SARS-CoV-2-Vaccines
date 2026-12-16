@@ -106,21 +106,13 @@ source(local({
     return(data)
   }
   
-  # Geom <- function(data, column) {
-  #   data <- data %>%
-  #     mutate(
-  #       label = paste0("p = ", sprintf("%.2f", {{ column }}))
-  #     )
-  #   return(data)
-  # }
-  
   ####################################################################################################
   ## Choose what legend label you want this positive value displayed as e.g. "PLWH"
   legend_lab <- "Yes"
   
   # Add an empty column using mutate
   dat <- dat %>%  mutate(highlighted = NA) 
-  
+
   # Creates a new column 'new_column' filled with NA values
   dat$highlighted<- ifelse(dat$cov_q18_covid_diagno == "Yes"& dat$cov_18c_whendiagnosis=="Before Vaccination","yes","no")
   # Replace NA values in the "highlight" column with "Normal"
@@ -136,18 +128,11 @@ source(local({
   
   dat$months_new <- ifelse(dat$months == "<3months", "<3months", ">3months")
   
-  
-  
-  
   #########################lESS 3MONTHS######################################################
   
   ############################################selecting relevant columns###########################################
   df <- dat %>% select(Vaccine, D614G,months_new,cov_q18_covid_diagno,cov_18c_whendiagnosis,dat2)
-  
   fvalue<- df%>%filter(df$months_new =="<3months")
-  #fvalue_2<-fvalue%>%filter(fvalue$highlighted>0)
-  
-  #fvalue<-df%>%filter(D614G>0)
   #######level
   fvalue$Vaccine <- factor(fvalue$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
   
@@ -185,9 +170,6 @@ source(local({
   
   column <- "Vaccine"
   reference <- "BNT162b2"
-  
-  
-  
   # Define reference and compute reciprocal fold changes
   geom_means <- geom_means %>%
     group_by(FRNT50_VALUE_TYPE) %>%
@@ -206,8 +188,7 @@ source(local({
   df_long <- df_long %>%
     left_join(geom_means %>% select(FRNT50_VALUE_TYPE, Vaccine, ymin, ymax), 
               by = c("FRNT50_VALUE_TYPE", "Vaccine"))
-  
-  
+
   ## Choose colors
   colours <- c("BNT162b2"="#4355BC",
                "Ad26.COV2.S" = "#4DB291",
@@ -271,9 +252,6 @@ source(local({
   
   ###############stats for frquency table#####################
   ##using fichers exact test
-  
-  
-  
   # contingency table
   contingency_table <- as.data.frame(Count_values)
   contingency_table <- as.matrix(
@@ -301,17 +279,8 @@ source(local({
     paired = FALSE,
     p.adjust.method = "holm"
   )
-  #stat.test <- df_long %>%
-    #group_by(FRNT50_VALUE_TYPE)%>%
-    #wilcox_test(FRNT50_Value ~ Vaccine, ref.group = "BNT162b2") 
-  
-  # Convert p-values to scientific notation
-  #stat.test <- stat.test %>%
-  #stat.test <- stat.test%>% mutate(p2= round(p,2),label=paste0("p -",nsmall=2))
+
   decimal(stat.test,p)
-  
-  
-  #created a column that rounds up the P column
   
   ### Add positioning
   stat.test <- stat.test %>%
@@ -323,22 +292,13 @@ source(local({
       p <= 0.05   ~ "*",     # Marginally significant
       TRUE        ~ "ns"     # Not significant
     ))
-  
-  
-  
-  
-  
   ######################
   stat_test_dataframe<-  data.frame(stat.test)
   
   
   stat_test_data3 <- stat_test_dataframe %>%
     filter(FRNT50_VALUE_TYPE == "D614G")
-  
-  # Specify a condition for filtering
-  # geom_segment(
-  #  data = geom_means,
-  
+
   geom_segment_data <- data.frame(
     x =c(1.1,
          (1.11+1),
@@ -358,13 +318,6 @@ source(local({
   legend_labels <- gsub(" \\(", "\n(", names(colours))  # Add newline before opening parenthesis
   
   stat_test_data3<-decimal(stat_test_data3,p)
-  
-  
-  #stat_test_data3$p <- paste0("p = ", decimal(stat_test_data3,p))
-  
-  
-  
-  #stat_test_data3$p_label <- paste0("p = ", signif( stat_test_data3$p2, 2))
   
   # Create the faceted scatter plot
   p1<-ggplot(df_long, aes(x = Vaccine, y = FRNT50_Value)) +
@@ -433,17 +386,6 @@ source(local({
   
   
   p3<-ggplot(df_long, aes(x = Vaccine, y = FRNT50_Value)) +
-    # Main layer with all points from df_long
-    # geom_jitter(
-    #   aes(fill = dat2),
-    #   width = 0.15,     # controls horizontal spread
-    #   height = 0,
-    #   shape = 21,
-    #   size = 18,
-    #   stroke = 1,
-    #   alpha = 0.9,
-    #   color = "black"
-    # )+
     geom_quasirandom(aes(fill=dat2, shape = Vaccine),width = 0.2,size = 18, stroke = 3.0,alpha = 0.75, na.rm = TRUE) +
     labs(
       title = NULL,
@@ -497,9 +439,7 @@ source(local({
     )+
     annotate("text", x = c(1,2,3,4), y = c(30000,30000,30000,30000) , 
              label = paste(c("430","  152 (2.83x)","  130 (3.32x)","  93.5 (4.6x)")),size=14,fontface="bold")
-  
-  
-  
+
   #####################histogram###############################
   p2<-ggplot(Count_values, aes(x = Vaccine, y = non_responder_perc, fill =Vaccine)) +
     geom_bar(stat = "identity", color = "black", linewidth = 1.5) +
@@ -523,9 +463,7 @@ source(local({
     ) +
     theme_Publication() +
     theme(axis.text.x = element_text(size=35,angle = 0, hjust = 0.3,face="bold"),axis.text.y = element_text(size=45), axis.title = element_text(size = 40))+
-    # theme_minimal() +
-    # theme(axis.text.x = element_text(size=25,angle = 0, hjust = 0.3),axis.text.y = element_text(size=25), axis.title = element_text(size = 25))+  # Set axis titles to 14pt
-    annotate(
+     annotate(
       "text",
       x = Inf,
       y = Inf,
@@ -537,12 +475,8 @@ source(local({
   
   p3 / p2 + plot_layout(heights = c(4, 1.5))
   
-  #p3/p2 + plot_layout(heights = c(4, 1.5))
-  
   ## Save plot
   ggsave(file.path(output_dir, "Figure_1A.png"), width = 26, height = 27, dpi = 900, bg = "white")
-  
-  
   
   ################GREATER THAN 3 MONTHS#######################################################
   
@@ -550,9 +484,6 @@ source(local({
   df <- dat %>% select(Vaccine, D614G,months_new,cov_q18_covid_diagno,cov_18c_whendiagnosis,dat2)
   
   fvalue<- df%>%filter(df$months_new ==">3months")
-  #fvalue_2<-fvalue%>%filter(fvalue$highlighted>0)
-  
-  #fvalue<-df%>%filter(D614G>0)
   #######level
   fvalue$Vaccine <- factor(fvalue$Vaccine, levels = c("BNT162b2", "Ad26.COV2.S", "ChAdOx1-S", "CoronaVac"))
   
@@ -618,14 +549,8 @@ source(local({
   stat.test <- df_long %>%
     group_by(FRNT50_VALUE_TYPE)%>%
     wilcox_test(FRNT50_Value ~ Vaccine, ref.group = "BNT162b2") 
-  
-  # Convert p-values to scientific notation
-  #stat.test <- stat.test %>%
-  
-  
   stat.test<-decimal(stat.test,p)
-  #stat.test <- stat.test%>% mutate(p2= round(p,2),label=paste0("p -",nsmall=2)) #created a column that rounds up the P column
-  
+
   ### Add positioning
   stat.test <- stat.test %>%
     add_xy_position(x = "Vaccine", dodge = 3, y.trans = log10, step.increase = 0.3)
@@ -637,33 +562,13 @@ source(local({
       TRUE        ~ "ns"     # Not significant
     ))
   
-  
-  # Perform pairwise Wilcoxon tests to determine statistical significance between groups
-  #stat_test <- df_long %>%
-  # group_by(Vaccine) %>%
-  # wilcox_test(FRNT50_Value ~ FRNT50_VALUE_TYPE) %>%
-  # adjust_pvalue(method = "bonferroni") %>%
-  # add_significance()
-  
-  # Add y.position column for plotting p-values
-  # Set the y.position manually for each comparison
-  # Adjust the values depending on your data range
-  #stat_test <- stat_test %>%
-  # mutate(y.position = case_when(
-  #  Vaccine == "ChAdOx1-S" ~ 1000,  # Adjust this value to a suitable y-axis position
-  # Vaccine == "BNT162b2" ~ 1000,       # Adjust this value to a suitable y-axis position
-  #TRUE ~ 1000                       # Default value, adjust as needed
-  #))
+
   ######################
   stat_test_dataframe<-  data.frame(stat.test)
-  
-  
+ 
   stat_test_data3 <- stat_test_dataframe %>%
     filter(FRNT50_VALUE_TYPE == "D614G")
-  
-  # Specify a condition for filtering
-  # geom_segment(
-  #  data = geom_means,
+
   
   geom_segment_data <- data.frame(
     x =c(1.1,
@@ -753,8 +658,7 @@ source(local({
   p_val <- fisher_res$p.value
   
   p_val_lab <- paste0("p = ", signif(p_val, 3))
-  
-  #stat_test_data3$p_label <- paste0("p = ", signif( stat_test_data3$p2, 2))
+
   stat_test_data3<-decimal(stat_test_data3,p)
   
   
@@ -817,17 +721,6 @@ source(local({
   
   
   p6<-ggplot(df_long, aes(x = Vaccine, y = FRNT50_Value)) +
-    # Main layer with all points from df_long
-    # geom_jitter(
-    #   aes(fill = dat2),
-    #   width = 0.15,     # controls horizontal spread
-    #   height = 0,
-    #   shape = 21,
-    #   size = 18,
-    #   stroke = 1,
-    #   alpha = 0.9,
-    #   color = "black"
-    # )+
     geom_quasirandom(aes(fill=dat2, shape = Vaccine),width = 0.2,size = 18, stroke = 3.0,alpha = 0.75, na.rm = TRUE) +
     labs(
       title = NULL,
@@ -883,7 +776,6 @@ source(local({
              label = paste(c("85.7","  190 (2.21x)","  149 (1.74x)","  151 (1.76x)")),size=14,fontface="bold")
   
   p5<-ggplot(Count_values, aes(x = Vaccine, y = non_responder_perc, fill =Vaccine)) +
-    # geom_bar(stat = "identity") +
     geom_bar(stat = "identity", color = "black", linewidth = 1.5) +
     scale_fill_manual(values = colours) +
     guides(fill = "none") + 
@@ -892,9 +784,7 @@ source(local({
     ) +
     scale_x_discrete(labels = x_tick_labs_2)+
     geom_text(
-    #  stat = "count",
       aes(label = paste0(non_responder_perc, "%","(n=",non_responders," )")),
-      #aes(label = paste0(after_stat(count), "%")),
       vjust = -0.3,
       size = 16,
       fontface = "bold"
@@ -904,10 +794,7 @@ source(local({
       y = "Freq. non-responders"
     ) +
     theme_Publication() +
-    # theme_minimal() +
     theme(axis.text.x = element_text(size=35,angle = 0, hjust = 0.3,face="bold"),axis.text.y = element_text(size=45), axis.title = element_text(size = 35))+
-    # theme_minimal() +
-    # theme(axis.text.x = element_text(size=25,angle = 0, hjust = 0.3),axis.text.y = element_text(size=25), axis.title = element_text(size = 25))+  # Set axis titles to 14pt
     annotate(
       "text",
       x = Inf,
