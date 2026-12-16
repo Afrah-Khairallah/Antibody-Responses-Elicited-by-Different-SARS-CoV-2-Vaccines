@@ -1,3 +1,17 @@
+# =============================================================================
+# Figure 3A-B - Neutralization against D614G, Beta, Delta, and JN.1 by vaccine.
+# Plots titers and non-responder frequencies for samples with positive D614G
+# and JN.1 measurements.
+# Output:       outputs/figures/Figure_3A.png and Figure_3B.png
+#
+# Author:       Shannon Ramkistan
+# Date:         16 December 2026 (header updated)
+# R version:    4.5.2 (syntax checked)
+# Run from:     Run this script directly in R or RStudio.
+#               Uses the input and output paths configured in 00_setup.R.
+# Data:         data/processed/microneutralisation_master.csv (private).
+# =============================================================================
+
 # SCATTER PLOTS BY MONTHS OF VACCINATION
 ## Remove variables in global environment
 rm(list = ls())
@@ -15,11 +29,21 @@ rm(list = ls())
 #install.packages("ggpubr")
 ## Import packages
 pacman::p_load(ggpubr,psych,tidyr,dplyr, ggplot2, ggthemes, grid, rstatix, ggpubr,vioplot)
-setwd("C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/data/processed")
-output_dir <- "C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/outputs/figures"
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+source(local({
+  sourced <- Filter(Negate(is.null), lapply(sys.frames(), function(frame) frame$ofile))
+  command_file <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  script_paths <- c(rev(unlist(sourced)), command_file[command_file != "-"])
+  candidates <- c(
+    file.path(dirname(script_paths), "00_setup.R"),
+    "00_setup.R",
+    file.path("scripts", "00_setup.R")
+  )
+  existing <- candidates[file.exists(candidates)]
+  if (!length(existing)) stop("Cannot locate scripts/00_setup.R.")
+  normalizePath(existing[[1L]], winslash = "/", mustWork = TRUE)
+}), local = TRUE)
 #####################Extract data(I/O files)###########################################################################
-dat<-read.csv("microneutralisation_master.csv")
+dat<-read.csv(master_data_file())
 #select(Vaccine, D614G,cov_q18_covid_diagno,cov_18c_whendiagnosis,) %>%
 dat <- dat %>%
   mutate(Vaccine = if_else(Vaccine == "Pfizer","BNT162b2",
@@ -125,6 +149,7 @@ n_values <- df_long %>%
 df_long$Vaccine <- factor(df_long$Vaccine, levels = vaccine_levels)
 ################################geom means########################################
 geom_means <- df_long %>%
+  filter(is.finite(FRNT50_Value), FRNT50_Value > 0) %>%
   group_by(FRNT50_VALUE_TYPE, Vaccine) %>%
   summarise(
     Geometric_mean = exp(mean(log(FRNT50_Value))),
@@ -155,7 +180,7 @@ df_long <- df_long %>%
             by = c("FRNT50_VALUE_TYPE", "Vaccine"))
 
 ## Choose colors
-colours <- c("D614G" = "#B24D6E", "Beta"="#D5B82A","Delta"="#2A47D5","JN1" = "#4DB291")
+colours <- c("D614G" = "#B24D6E", "Beta"="#D5B82A","Delta"="#9A97E7","JN1" = "#4DB291")
 #################
 df_long$FRNT50_VALUE_TYPE <- factor(df_long$FRNT50_VALUE_TYPE, levels = c("D614G", "Beta", "Delta", "JN1"))
 #############################GRAPH PLOTTING#####################
@@ -260,28 +285,28 @@ stat.test <- stat.test %>%
 
 stat.test <- stat.test %>%
   mutate(stars = case_when(
-    # p <= 0.001  ~ "***",   # Highly significant
-    # p <= 0.01   ~ "**",    # Significant
-    # p <= 0.05   ~ "*",     # Marginally significant
-    p.adj <= 0.001  ~ "***",
-    p.adj <= 0.01   ~ "**",
-    p.adj <= 0.05   ~ "*",
+     p <= 0.001  ~ "***",   # Highly significant
+     p <= 0.01   ~ "**",    # Significant
+     p <= 0.05   ~ "*",     # Marginally significant
+    #p.adj <= 0.001  ~ "***",
+    #p.adj <= 0.01   ~ "**",
+    #p.adj <= 0.05   ~ "*",
     TRUE        ~ "ns"     # Not significant
   ))
 stat.test$Vaccine <- factor(stat.test$Vaccine, levels = vaccine_levels)
 #################################temporary one just for the sake of visualisait###################################
 
 geom_segment_data <- data.frame(
-  x =c((1.11-0.038),(1.11-0.038),(1.11-0.038),(1.11-0.038)), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
-  xend = c((0.89+0.04),(0.89+0.04),(0.89+0.04),(0.89+0.04)),
-  y =  c(440,170,152, 93.5),  # Ensure this is of the same length as x
-  yend =  c(440,152,137, 93.5),
+  x =c((1.1499375-0.038),(1.1499375-0.038),(1.1499375-0.038),(1.1499375-0.038)), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
+  xend = c((0.8500625+0.04),(0.8500625+0.04),(0.8500625+0.04),(0.8500625+0.04)),
+  y =  c(440,170,137, 93.5),  # Ensure this is of the same length as x
+  yend =  c(440,170,137, 93.5),
   FRNT50_VALUE_TYPE=c("D614G"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
 )
 geom_segment_data$Vaccine <- factor(geom_segment_data$Vaccine, levels = vaccine_levels)
 geom_segment_data_2 <- data.frame(
-  x =c((4.11-0.05),(4.11-0.05),(4.1-0.05),(4.1-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
-  xend = c((3.9+0.04),(3.9+0.04),(3.9+0.04),(3.9+0.04)),
+  x =c((4.14375-0.05),(4.14375-0.05),(4.1309375-0.05),(4.1309375-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
+  xend = c((3.86625+0.04),(3.86625+0.04),(3.8690625+0.04),(3.8690625+0.04)),
   y =  c(2.60, 1.05 ,1.35  ,2.47),    # Ensure this is of the same length as x
   yend =   c(2.60, 1.05,1.35,2.47),
   FRNT50_VALUE_TYPE=c("JN1"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
@@ -289,16 +314,16 @@ geom_segment_data_2 <- data.frame(
 
 geom_segment_data_2$Vaccine <- factor(geom_segment_data_2$Vaccine, levels = vaccine_levels)
 geom_segment_data_3 <- data.frame(
-  x =c((2.11-0.05),(2.11-0.05),(2.1-0.05),(2.1-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
-  xend = c((1.9+0.04),(1.9+0.04),(1.9+0.04),(1.9+0.04)),
+  x =c((2.14375-0.05),(2.14375-0.05),(2.1309375-0.05),(2.1309375-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
+  xend = c((1.86625+0.04),(1.86625+0.04),(1.8690625+0.04),(1.8690625+0.04)),
   y =  c(44.4,40.4,49, 35.9),    # Ensure this is of the same length as x
   yend =c(44.4,40.4,49, 35.9),
   FRNT50_VALUE_TYPE=c("Beta"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
 )
 geom_segment_data_3$Vaccine <- factor(geom_segment_data_3$Vaccine, levels = vaccine_levels)
 geom_segment_data_4 <- data.frame(
-  x =c((3.11-0.05),(3.11-0.05),(3.1-0.05),(3.1-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
-  xend = c((2.9+0.04),(2.9+0.04),(2.9+0.04),(2.9+0.04)),
+  x =c((3.14375-0.05),(3.14375-0.05),(3.1309375-0.05),(3.1309375-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
+  xend = c((2.86625+0.04),(2.86625+0.04),(2.8690625+0.04),(2.8690625+0.04)),
   y =  c(106,142,89.5,65.7),    # Ensure this is of the same length as x
   yend =   c(106,142,89.5,65.7),
   FRNT50_VALUE_TYPE=c("Delta"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
@@ -393,10 +418,11 @@ ggplot(df_long, aes(x = factor(FRNT50_VALUE_TYPE, levels = c("D614G", "Beta", "D
                     y = FRNT50_Value, 
                     color = "FRNT50_Value"
 ))+
-  geom_jitter(aes(fill=FRNT50_VALUE_TYPE), position = position_jitterdodge(seed = 1, jitter.width = 0.9),
-              shape = 21, size = 8, stroke = 0.5, alpha = 0.9, color="black"
+  geom_jitter(aes(fill=FRNT50_VALUE_TYPE, shape = Vaccine), position = position_jitterdodge(seed = 1, jitter.width = 0.9),
+ size = 8, stroke = 0.8, alpha = 0.75, color="black"
   )+
-  scale_fill_manual(values = c("D614G" = "#B24D6E", "Beta"="#D5B82A","Delta"="#2A47D5","JN1" = "#4DB291")) +
+  scale_shape_manual(values = c("BNT162b2" = 21, "Ad26.COV2.S" = 24, "ChAdOx1-S" = 22, "CoronaVac" = 23), guide = "none") +
+  scale_fill_manual(values = c("D614G" = "#B24D6E", "Beta"="#D5B82A","Delta"="#9A97E7","JN1" = "#4DB291")) +
   facet_wrap(~ Vaccine)+  
   labs(
     title = NULL,
@@ -417,8 +443,8 @@ ggplot(df_long, aes(x = factor(FRNT50_VALUE_TYPE, levels = c("D614G", "Beta", "D
     data = geom_means,
     aes(x = FRNT50_VALUE_TYPE, y = Geometric_mean, ymin = ymin, ymax = ymax),
     position = position_dodge(width = 0.75),
-    width = 0.2,
-    size = 1,
+    width = 0.18,
+    size = 1.6,
     color = "gray20"
   )+
   # Modify the geom_segment call
@@ -472,7 +498,7 @@ geom_text(
   )+
   guides(
     fill = guide_legend(
-      override.aes = list(size = 12, shape = 21, color = "black", alpha = 0.9)
+      override.aes = list(size = 12, shape = 21, color = "black", alpha = 0.9, stroke = 0.5)
     )
   )+
   # Significance
@@ -480,83 +506,42 @@ geom_text(
                      hjust = 0.55, vjust = 0.04,size=5.5,  bracket.size = 0.6,
                      fontface="bold")
 ## Save plot
-ggsave(file.path(output_dir, "Figure_4_All_Variant_Neutralisations_comparison_less_3m.png"),  width = 12, height = 12, dpi = 900, bg = "white")
+ggsave(file.path(output_dir, "Figure_3A.png"),  width = 12, height = 12, dpi = 900, bg = "white")
 ###############################frequency plots#############################################################################################
 
 
-df_long <- df_long %>%
-  mutate(
-    LOD = 
-      ifelse(FRNT50_Value <= 10, "non_responder", "responder")
-  )
+# stat test Cochran's Q
+non_response <- paired_data %>%
+  mutate(across(all_of(variant_cols), ~ as.integer(.x <= 10)))
 
+pval_df <- non_response %>%
+  group_by(Vaccine) %>%
+  group_modify(~ {
+    outcomes <- as.matrix(.x[variant_cols])
+    # Friedman's test on matched binary outcomes is equivalent to Cochran's Q.
+    if (!any(rowSums(outcomes) %in% seq_len(ncol(outcomes) - 1L))) {
+      return(tibble(p_value = NA_real_))
+    }
+    tibble(p_value = stats::friedman.test(outcomes)$p.value)
+  }) %>%
+  ungroup() %>%
+  mutate(p.label = case_when(
+    is.na(p_value) ~ "Cochran's Q not estimable",
+    p_value <= 0.001 ~ "p \u2264 0.001",
+    p_value <= 0.01  ~ "p \u2264 0.01",
+    p_value <= 0.05  ~ "p \u2264 0.05",
+    TRUE ~ "p > 0.05"
+  ))
 
-
-# all_vaccines <- c(
-#   "Ad26.COV2.S",
-#   "ChAdOx1-S",
-#   "CoronaVac",
-#   "BNT162b2"  # example zero-count vaccine
-# )
-# f$Vaccine <- factor(f$Vaccine, levels = all_vaccines)
-# f2$Vaccine <- factor(f2$Vaccine, levels = all_vaccines)
-
-## Calculate n values per vaccine
-count_values <- df_long %>%
-  group_by(Vaccine, FRNT50_VALUE_TYPE,LOD,.drop = FALSE) %>%
+count_values <- non_response %>%
+  pivot_longer(all_of(variant_cols), names_to = "FRNT50_VALUE_TYPE", values_to = "non_response") %>%
+  group_by(Vaccine, FRNT50_VALUE_TYPE) %>%
   summarise(
-    n = n(),
+    non_responder = sum(non_response),
+    responder = n() - non_responder,
     .groups = "drop"
-  )
-
-
-count_values <- count_values %>%
-  pivot_wider(
-    names_from  = LOD,
-    values_from = n,
-    values_fill = 0
-  )
-#count_values <- count_values %>%select(-responder)
-count_matrix <- count_values %>%
-  
-  select(non_responder, responder) %>%
-  mutate(across(everything(), as.numeric)) %>%
-  as.matrix()
-
-rownames(count_matrix) <- c(count_values$Vaccine)
-colnames(count_matrix) <- c("Non_responder", "Responder")
-
-#############################fischer test per vaccine###################################
-
-
-pval_df <- data.frame(
-  Vaccine = character(),
-  p_value = numeric(),
-  stringsAsFactors = FALSE
-)
-
-n <- 0
-
-while ((2 + n) <= nrow(count_matrix)) {
-  
-  sub_mat <- count_matrix[(1 + n):(2 + n), , drop = FALSE]
-  vaccine <- rownames(sub_mat)[1]   # assuming both rows belong to same vaccine
-  
-  p_val <- fisher.test(sub_mat)$p.value
-  
-  pval_df <- rbind(
-    pval_df,
-    data.frame(Vaccine = vaccine, p_value = p_val)
-  )
-  
-  n <- n + 4
-}
-
-pval_df<-pval_df%>% mutate(
-  p.label = paste0("p = ", signif(p_value, 2))
-)
-
-
+  ) %>%
+  mutate(FRNT50_VALUE_TYPE = factor(FRNT50_VALUE_TYPE, levels = variant_cols))
 
 df_ranges <-count_values  %>%select(-non_responder)%>%
   group_by(Vaccine) %>%
@@ -623,6 +608,16 @@ ggplot(count_values, aes(x = FRNT50_VALUE_TYPE, y = non_responder_perc, fill = F
     label.padding = unit(0.25, "lines")
   )
 
-ggsave(file.path(output_dir, "Figure_4_Histogram_non_responders_All_Variant_Neutralisations_comparison_less_3m.png"),  width = 12, height = 12, dpi = 900, bg = "white")
+ggsave(file.path(output_dir, "Figure_3B.png"),  width = 12, height = 12, dpi = 900, bg = "white")
 
 
+friedman_holm <- friedman_results %>%
+  ungroup() %>%
+  mutate(p_holm = stats::p.adjust(p, method = "holm"))
+
+non_response_holm <- pval_df %>%
+  ungroup() %>%
+  mutate(p_holm = stats::p.adjust(p_value, method = "holm"))
+
+print(friedman_holm)
+print(non_response_holm)

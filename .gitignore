@@ -15,3 +15,7 @@ __pycache__/
 
 # Figure exports selected for publication
 !/outputs/figures/**/*.png
+
+# Keep private datasets and new local exports out of routine commits
+/data/**/*.csv
+/outputs/

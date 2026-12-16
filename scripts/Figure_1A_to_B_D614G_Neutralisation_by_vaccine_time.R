@@ -1,3 +1,16 @@
+# =============================================================================
+# Figure 1A-B - D614G neutralization by vaccine and time since vaccination.
+# Plots titers and non-responder frequencies for the two recorded time groups.
+# Output:       outputs/figures/Figure_1A.png and Figure_1B.png
+#
+# Author:       Shannon Ramkistan
+# Date:         16 December 2026 (header updated)
+# R version:    4.5.2 (syntax checked)
+# Run from:     Run this script directly in R or RStudio.
+#               Uses the input and output paths configured in 00_setup.R.
+# Data:         data/processed/microneutralisation_master.csv (private).
+# =============================================================================
+
   # SCATTER PLOTS BY MONTHS OF VACCINATION
   ## Remove variables in global environment
   rm(list = ls())
@@ -15,12 +28,22 @@
   #install.packages(ggbeeswarm)
   ## Import packages
   pacman::p_load(ggbeeswarm,psych,tidyr,dplyr, ggplot2, ggthemes, grid, rstatix, ggpubr,vioplot,patchwork)
-  setwd("C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/data/processed")
-  output_dir <- "C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/outputs/figures"
-  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+source(local({
+  sourced <- Filter(Negate(is.null), lapply(sys.frames(), function(frame) frame$ofile))
+  command_file <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  script_paths <- c(rev(unlist(sourced)), command_file[command_file != "-"])
+  candidates <- c(
+    file.path(dirname(script_paths), "00_setup.R"),
+    "00_setup.R",
+    file.path("scripts", "00_setup.R")
+  )
+  existing <- candidates[file.exists(candidates)]
+  if (!length(existing)) stop("Cannot locate scripts/00_setup.R.")
+  normalizePath(existing[[1L]], winslash = "/", mustWork = TRUE)
+}), local = TRUE)
   
   #####################Extract data(I/O files)###########################################################################
-  dat<-read.csv("microneutralisation_master.csv")
+  dat<-read.csv(master_data_file())
   # Select relevant columns
   dat <- dat %>%
     
@@ -347,15 +370,15 @@
   p1<-ggplot(df_long, aes(x = Vaccine, y = FRNT50_Value)) +
     # Main layer with all points from df_long
     geom_jitter(
-      aes(fill = dat2,name = NULL),
+      aes(fill = dat2,name = NULL, shape = Vaccine),
       width = 0.2,     # controls horizontal spread
       #height = 0,
-      shape = 21,
       size = 8,
-      stroke = 1,
+      stroke = 3,
       alpha = 0.75,
       color = "black", na.rm = TRUE
     )+
+    scale_shape_manual(values = c("BNT162b2" = 21, "Ad26.COV2.S" = 24, "ChAdOx1-S" = 22, "CoronaVac" = 23), guide = "none") +
     # geom_quasirandom(aes(fill=dat2),width = 0.2, shape = 21,size = 14,alpha = 0.75, na.rm = TRUE) +
     labs(
       title = NULL,
@@ -376,8 +399,8 @@
       data = geom_means,
       aes(x = Vaccine, y = Geometric_mean, ymin = ymin, ymax = ymax),
       position = position_dodge(width = 0.75),
-      width = 0.2,
-      size = 0.5,
+      width = 0.35,
+      size = 4.5,
       color = "gray20"
     )+
     # Modify the geom_segment call
@@ -385,7 +408,7 @@
       data = geom_segment_data,
       aes(x = x, xend = xend, y = y, yend = yend),
       position = position_dodge(width = 0.75),
-      color = "black", size = 1.1
+      color = "black", size = 5.5
     )+
     # Fill colours
     scale_fill_manual(values=colours, 
@@ -406,7 +429,7 @@
       
     )+
     annotate("text", x = c(1,2,3,4), y = c(30000,30000,30000,30000) , 
-             label = paste(c("430","  152 (2.83X)","  130 (3.32X)","  93.5 (4.6X)")),size=14,fontface="bold")
+             label = paste(c("430","  152 (2.83x)","  130 (3.32x)","  93.5 (4.6x)")),size=14,fontface="bold")
   
   
   p3<-ggplot(df_long, aes(x = Vaccine, y = FRNT50_Value)) +
@@ -421,7 +444,7 @@
     #   alpha = 0.9,
     #   color = "black"
     # )+
-    geom_quasirandom(aes(fill=dat2),width = 0.2, shape = 21,size = 18,alpha = 0.75, na.rm = TRUE) +
+    geom_quasirandom(aes(fill=dat2, shape = Vaccine),width = 0.2,size = 18, stroke = 3.0,alpha = 0.75, na.rm = TRUE) +
     labs(
       title = NULL,
       x = NULL,
@@ -429,6 +452,7 @@
       fill=NULL
       
     ) +
+    scale_shape_manual(values = c("BNT162b2" = 21, "Ad26.COV2.S" = 24, "ChAdOx1-S" = 22, "CoronaVac" = 23), guide = "none") +
     scale_y_continuous(
       trans = "log10",
       breaks=c(1,10,100,1000,10000,100000),
@@ -442,8 +466,8 @@
       data = geom_means,
       aes(x = Vaccine, y = Geometric_mean, ymin = ymin, ymax = ymax),
       position = position_dodge(width = 0.75),
-      width = 0.2,
-      size = 0.5,
+      width = 0.35,
+      size = 4.5,
       color = "gray20"
     )+
     # Modify the geom_segment call
@@ -451,7 +475,7 @@
       data = geom_segment_data,
       aes(x = x, xend = xend, y = y, yend = yend),
       position = position_dodge(width = 0.75),
-      color = "black", size = 1.1
+      color = "black", size = 5.5
     )+
     # Fill colours
     scale_fill_manual(values=colours, 
@@ -472,7 +496,7 @@
       
     )+
     annotate("text", x = c(1,2,3,4), y = c(30000,30000,30000,30000) , 
-             label = paste(c("430","  152 (2.83X)","  130 (3.32X)","  93.5 (4.6X)")),size=14,fontface="bold")
+             label = paste(c("430","  152 (2.83x)","  130 (3.32x)","  93.5 (4.6x)")),size=14,fontface="bold")
   
   
   
@@ -516,7 +540,7 @@
   #p3/p2 + plot_layout(heights = c(4, 1.5))
   
   ## Save plot
-  ggsave(file.path(output_dir, "Figure_1_less3m_allvaccines_D614G.png"), width = 26, height = 27, dpi = 900, bg = "white")
+  ggsave(file.path(output_dir, "Figure_1A.png"), width = 26, height = 27, dpi = 900, bg = "white")
   
   
   
@@ -737,7 +761,7 @@
   # Create the faceted scatter plot
   p4<-ggplot(df_long, aes(x = Vaccine, y = FRNT50_Value)) +
     # Main layer with all points from df_long
-    geom_quasirandom(aes(fill=dat2),width = 0.2, shape = 21,size = 14,alpha = 0.75, na.rm = TRUE) +
+    geom_quasirandom(aes(fill=dat2, shape = Vaccine),width = 0.2,size = 14, stroke = 3.0,alpha = 0.75, na.rm = TRUE) +
     labs(
       title = NULL,
       x = NULL,
@@ -745,6 +769,7 @@
       fill=NULL
       
     ) +
+    scale_shape_manual(values = c("BNT162b2" = 21, "Ad26.COV2.S" = 24, "ChAdOx1-S" = 22, "CoronaVac" = 23), guide = "none") +
     scale_y_continuous(
       trans = "log10",
       breaks=c(1,10,100,1000,10000,100000),
@@ -757,8 +782,8 @@
       data = geom_means,
       aes(x = Vaccine, y = Geometric_mean, ymin = ymin, ymax = ymax),
       position = position_dodge(width = 0.75),
-      width = 0.2,
-      size = 0.5,
+      width = 0.35,
+      size = 4.5,
       color = "gray20"
     )+
     # Modify the geom_segment call
@@ -766,7 +791,7 @@
       data = geom_segment_data,
       aes(x = x, xend = xend, y = y, yend = yend),
       position = position_dodge(width = 0.75),
-      color = "black", size = 1.1
+      color = "black", size = 5.5
     )+
     # Fill colours
     scale_fill_manual(values=colours, 
@@ -803,7 +828,7 @@
     #   alpha = 0.9,
     #   color = "black"
     # )+
-    geom_quasirandom(aes(fill=dat2),width = 0.2, shape = 21,size = 18,alpha = 0.75, na.rm = TRUE) +
+    geom_quasirandom(aes(fill=dat2, shape = Vaccine),width = 0.2,size = 18, stroke = 3.0,alpha = 0.75, na.rm = TRUE) +
     labs(
       title = NULL,
       x = NULL,
@@ -811,6 +836,7 @@
       fill=NULL
       
     ) +
+    scale_shape_manual(values = c("BNT162b2" = 21, "Ad26.COV2.S" = 24, "ChAdOx1-S" = 22, "CoronaVac" = 23), guide = "none") +
     scale_y_continuous(
       trans = "log10",
       breaks=c(1,10,100,1000,10000,100000),
@@ -824,8 +850,8 @@
       data = geom_means,
       aes(x = Vaccine, y = Geometric_mean, ymin = ymin, ymax = ymax),
       position = position_dodge(width = 0.75),
-      width = 0.2,
-      size = 0.5,
+      width = 0.35,
+      size = 4.5,
       color = "gray20"
     )+
     # Modify the geom_segment call
@@ -833,7 +859,7 @@
       data = geom_segment_data,
       aes(x = x, xend = xend, y = y, yend = yend),
       position = position_dodge(width = 0.75),
-      color = "black", size = 1.1
+      color = "black", size = 5.5
     )+
     # Fill colours
     scale_fill_manual(values=colours, 
@@ -898,5 +924,5 @@
    
   
   ## Save plot
-  ggsave(file.path(output_dir, "Figure_1_GREATER3m_allvaccines_D614G.png"), width = 26, height = 27, dpi = 900, bg = "white")
+  ggsave(file.path(output_dir, "Figure_1B.png"), width = 26, height = 27, dpi = 900, bg = "white")
   #################

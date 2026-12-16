@@ -1,3 +1,19 @@
+# =============================================================================
+# Figures S4 and S5 - D614G neutralization by prior infection and HIV status.
+# Produces pooled and vaccine-faceted plots, including analyses excluding
+# people with HIV, and non-responder summaries.
+# Output:       outputs/figures/Figure_S4A.png, Figure_S4B.png, Figure_S4C.png,
+#               Figure_S5A.png, Figure_S5B.png, and the additional
+#               Figure_S2B_Histogram_non_responders_in_combined_Prior_infection_facet.png.
+#
+# Author:       Shannon Ramkistan
+# Date:         16 December 2026 (header updated)
+# R version:    4.5.2 (syntax checked)
+# Run from:     Run this script directly in R or RStudio.
+#               Uses the input and output paths configured in 00_setup.R.
+# Data:         data/processed/microneutralisation_master.csv (private).
+# =============================================================================
+
 # SCATTER PLOTS BY MONTHS OF VACCINATION
 ## Remove variables in global environment
 rm(list = ls())
@@ -19,12 +35,22 @@ rm(list = ls())
 #####################################load packages#############################################################
 pacman::p_load(patchwork,ggbeeswarm,psych,tidyr,dplyr, ggplot2, ggthemes, grid, rstatix, ggpubr,vioplot)
 ######################### Set working directory#################################################################
-setwd("C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/data/processed")
-output_dir <- "C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/outputs/figures"
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+source(local({
+  sourced <- Filter(Negate(is.null), lapply(sys.frames(), function(frame) frame$ofile))
+  command_file <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  script_paths <- c(rev(unlist(sourced)), command_file[command_file != "-"])
+  candidates <- c(
+    file.path(dirname(script_paths), "00_setup.R"),
+    "00_setup.R",
+    file.path("scripts", "00_setup.R")
+  )
+  existing <- candidates[file.exists(candidates)]
+  if (!length(existing)) stop("Cannot locate scripts/00_setup.R.")
+  normalizePath(existing[[1L]], winslash = "/", mustWork = TRUE)
+}), local = TRUE)
 
 ###################################Extract data(I/O files)########################################################
-dat<-read.csv("microneutralisation_master.csv") # no prior-infectionly i would used the merged_data_3 however seems like this script uses this dataset
+dat<-read.csv(master_data_file()) # no prior-infectionly i would used the merged_data_3 however seems like this script uses this dataset
 dat$HIV <- dplyr::recode(dat$HIV, "PLWH" = "PWH", "HIV -" = "PWoH")
 
 #########################rename vaccine names###########################################################
@@ -147,7 +173,6 @@ decimal <- function(data, column) {
 }
 #create a new column months which combines the <3months and >3months 
 dat$months_new <- ifelse(dat$months == "<3months", "<3months", ">3months")#(data,column name,namechange,answer in excel,new column name)
-dat<-dat[!is.na(dat$anti_s_quant_results), ]#in anti_s_quant there was an NA affecting geom_means
 
 ########################prior-infection######################################
 
@@ -169,6 +194,8 @@ dat <- dat %>%  mutate(highlight = highlighted)
 #create a new column to store the vaccine name to replace the no in the highlight column and the yes condition whih is prior infection, so it replaces the "Yes"-->"Prior-infection"
 dat<-dat%>%
   mutate(dat2=ifelse(dat$highlight=="no","no prior-infection","prior-infection"))
+dat <- dat %>%
+  filter(!(dat2 == "no prior-infection" & cov_q18_covid_diagno %in% "Yes"))
 #create a new column months which combines the <3months and >3months 
 dat$months_new <- ifelse(dat$months == "<3months", "<3months", ">3months")
 #create acolumn called shape_group which replaces the prior infection+ PLWH--> prior_hiv for triangle shape, and prior-infection+PLWH-->"prior_nohiv" for a circle
@@ -264,10 +291,11 @@ geom_means <- geom_means %>%
   mutate(
     Ref_mean = Geometric_mean[!!sym(column) == reference],
     Fold_change_raw = Geometric_mean / Ref_mean,
-    Fold_change = ifelse(Fold_change_raw < 1, 1/Fold_change_raw, Fold_change_raw),
+    Fold_change = if_else(Fold_change_raw < 1, 1 / Fold_change_raw, Fold_change_raw),
     Fold_change_label = ifelse(!!sym(column) == reference,
-                               paste0(round(Geometric_mean,0)),
-                               paste0(round(Geometric_mean,0)," (",round(Fold_change,2),"x)"))
+                               trimws(formatC(Geometric_mean, digits = 3, format = "fg")),
+                               paste0(trimws(formatC(Geometric_mean, digits = 3, format = "fg")),
+                                      sprintf(" (%.2fx)", Fold_change)))
   ) %>%
   ungroup()
 
@@ -287,18 +315,30 @@ stat.test <- df_long %>%
 stat.test <-decimal(stat.test,p)
 #stat.test <- stat.test%>% mutate(p2= round(p,2),label=paste0("p -",nsmall=2)) 
 #############################Segment data ###########################################
+# Use the same GMTs and counts for the plotted segments and annotations.
+set_gmt_segment <- function(segments, means) {
+  segments %>%
+    left_join(select(means, Vaccine, x_value, Geometric_mean), by = c("Vaccine", "x_value")) %>%
+    mutate(y = Geometric_mean, yend = Geometric_mean)
+}
+
+set_gmt_annotation <- function(annotations, means, points) {
+  group_counts <- points %>%
+    count(Vaccine, x_value, name = "sample_count")
+  annotations %>%
+    left_join(select(means, Vaccine, x_value, Fold_change_label), by = c("Vaccine", "x_value")) %>%
+    left_join(group_counts, by = c("Vaccine", "x_value")) %>%
+    mutate(label = if_else(y == 1, paste0("(n= ", sample_count, ")"), Fold_change_label))
+}
+
 geom_segment_data <- data.frame(
   x =c((1.11-0.038),(1.11-0.038),(1.11-0.038),(1.11-0.038)), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
   xend = c((0.89+0.04),(0.89+0.04),(0.89+0.04),(0.89+0.04)),
-  y =   c(155,185,140, 132),    #=Geometric mean, Ensure this is of the same size as x, in terms of matrix size [n][n]
-  yend =   c(155,185,140,132),
   x_value=c("no prior-infection"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
 )
 geom_segment_data_2 <- data.frame(
   x =c((2.11-0.05),(2.11-0.05),(2.1-0.05),(2.1-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
   xend = c((1.9+0.04),(1.9+0.04),(1.9+0.04),(1.9+0.04)),
-  y =  c(632,140,147, 119),    # Ensure this is of the same length as x
-  yend =  c(632,140,147,119),
   x_value=c("prior-infection"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
 )
 
@@ -314,7 +354,6 @@ geom_segment_data_2$Vaccine <- factor(geom_segment_data$Vaccine, levels = c("BNT
 annotation_df <- data.frame(
   x = c(1, 1.3,2,2.3),                        # x positions for each annotation
   y = c(55000,1,55000,1),                # y positions for each annotation
-  label = c("155","(n= 36)","632(4.06x)","(n= 3)"),                 # labels for each point
   Vaccine = "BNT162b2",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")  # specify FRNT50 type
 )
@@ -325,7 +364,6 @@ annotation_df$x_value <- factor(annotation_df$x_value, levels =  c("no prior-inf
 annotation_df_1 <- data.frame(
   x = c(1, 1.3,2,2.3),                       # x positions for each annotation
   y = c(55000,1,55000,1),               # y positions for each annotation
-  label = c("185","(n= 48)","140(1.32x)","(n=15)"),            # labels for each point
   Vaccine = "Ad26.COV2.S",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")
 )
@@ -336,7 +374,6 @@ annotation_df_1$x_value <- factor(annotation_df_1$x_value, levels =  c("no prior
 annotation_df_2 <- data.frame(
   x = c(1, 1.3,2,2.3),                        # x positions for each annotation
   y = c(55000,1,55000,1),                # y positions for each annotation
-  label = c("140","(n=62)","147(1.06x)","(n=14)"),            # labels for each point
   Vaccine = "ChAdOx1-S",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")
 )
@@ -347,7 +384,6 @@ annotation_df_2$x_value <- factor(annotation_df_2$x_value, levels =  c("no prior
 annotation_df_3 <- data.frame(
   x = c(1, 1.3,2,2.3),                       # x positions for each annotation
   y = c(55000,1,55000,1),               # y positions for each annotation
-  label = c("132","(n= 64)", "119(1.12x)","(n= 13)"),              # labels for each point
   Vaccine = "CoronaVac",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")
 )
@@ -357,6 +393,13 @@ annotation_df_3$x_value <- factor(annotation_df_3$x_value, levels =  c("no prior
 
 
 
+
+geom_segment_data <- set_gmt_segment(geom_segment_data, geom_means)
+geom_segment_data_2 <- set_gmt_segment(geom_segment_data_2, geom_means)
+annotation_df <- set_gmt_annotation(annotation_df, geom_means, df_long)
+annotation_df_1 <- set_gmt_annotation(annotation_df_1, geom_means, df_long)
+annotation_df_2 <- set_gmt_annotation(annotation_df_2, geom_means, df_long)
+annotation_df_3 <- set_gmt_annotation(annotation_df_3, geom_means, df_long)
 
 # Create a combined group variable
 df_long <- df_long %>%
@@ -374,7 +417,7 @@ df_long <- df_long %>%
 ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
 geom_quasirandom(
   aes(fill = group_legend, shape = group_legend),
-  width = 0.2, size = 8, alpha = 0.8, stroke = 1.5, color = "black"
+  width = 0.2, size = 8, alpha = 0.8, stroke = 0.8, color = "black"
 ) +
   facet_wrap(~ Vaccine) +
   labs(
@@ -412,8 +455,8 @@ geom_quasirandom(
   )+
   theme(
     legend.position = "top",
-    legend.text = element_text(size = 14),
-    legend.key.size = unit(0.45, "cm"),
+    legend.text = element_text(face = "bold", size = 25),
+    legend.key.size = unit(0.8, "cm"),
     legend.spacing.x = unit(0.25, "cm"),
     legend.spacing.y = unit(0.15, "cm"),
     legend.title = element_blank()
@@ -422,21 +465,21 @@ geom_quasirandom(
     fill = guide_legend(
       nrow = 2,
       byrow = TRUE,
-      override.aes = list(size = 6)
+      override.aes = list(size = 12, stroke = 0.5)
     ),
     shape = guide_legend(
       nrow = 2,
       byrow = TRUE,
-      override.aes = list(size = 6)
+      override.aes = list(size = 12)
     )
   )+
   geom_errorbar(
     data = geom_means,
     aes(x = x_value, y = Geometric_mean, ymin = ymin, ymax = ymax),
     position = position_dodge(width = 0.75),
-    width = 0.2,
-    linewidth=1,
-    size = 0.5,
+    width = 0.37,
+    linewidth=1.6,
+    size = 1.6,
     color = "gray20"
   )+
  #this overides the size of the legend circles+
@@ -445,13 +488,13 @@ geom_segment(
   data = geom_segment_data,
   aes(x = x, xend = xend, y = y, yend = yend),
   position = position_dodge(width = 0.75),
-  color = "black", size = 1.2
+  color = "black", size = 1.1
 )+
   geom_segment(
     data = geom_segment_data_2,
     aes(x = x, xend = xend, y = y, yend = yend),
     position = position_dodge(width = 0.75),
-    color = "black", size = 1.2
+    color = "black", size = 1.1
   )+
   
   ####################create the text on each facet graph########################
@@ -482,7 +525,7 @@ geom_text(
 
 
 #saving the plots
-ggsave(file.path(output_dir, "Figure_S2_combined_Prior_infection_facet.png"),  width = 14.5, height = 13, dpi = 900, bg = "white")
+ggsave(file.path(output_dir, "Figure_S5B.png"),  width = 14.5, height = 13, dpi = 900, bg = "white")
 
 #####################histogram###############################
 
@@ -683,16 +726,16 @@ geom_means <- df_long %>%
 
 column <- "x_value"
 reference <- "no prior-infection"
-# Define reference and compute reciprocal fold changes
+# Report the inverse when the prior-infection GMT is below the reference GMT.
 geom_means <- geom_means %>%
   # group_by(Vaccine) %>%
   mutate(
     Ref_mean = Geometric_mean[!!sym(column) == reference],
     Fold_change_raw = Geometric_mean / Ref_mean,
-    Fold_change = ifelse(Fold_change_raw < 1, 1/Fold_change_raw, Fold_change_raw),
+    Fold_change = if_else(Fold_change_raw < 1, 1 / Fold_change_raw, Fold_change_raw),
     Fold_change_label = ifelse(!!sym(column) == reference,
                                paste0(round(Geometric_mean,0)),
-                               paste0(round(Geometric_mean,0)," (",round(Fold_change,2),"x)"))
+                               paste0(round(Geometric_mean,0), sprintf(" (%.2fx)", Fold_change)))
   ) %>%
   ungroup()
 
@@ -713,14 +756,14 @@ stat.test <- df_long %>%
 stat.test <-decimal(stat.test,p)
 #stat.test <- stat.test%>% mutate(p2= round(p,2),label=paste0("p -",nsmall=2)) #created a column that rounds up 
 geom_segment_data <- data.frame(
-  x =c(1.1,
-       (1.11+1)
+  x =c(1.07,
+       (1.075+1)
   ), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
-  xend = c(0.89,(0.89+1)),
-  y =  c(209, 45),    # Ensure this is of the same length as x
-  yend =  c(209, 45),
-  FRNT50_VALUE_TYPE=c("D614G"), x_value=c("no Prior infection","Prior infection")
-)
+  xend = c(0.92,(0.925+1)),
+  FRNT50_VALUE_TYPE=c("D614G"), x_value=c("no prior-infection", "prior-infection")
+) %>%
+  left_join(select(geom_means, x_value, Geometric_mean), by = "x_value") %>%
+  mutate(y = Geometric_mean, yend = Geometric_mean)
 
 
 
@@ -742,7 +785,7 @@ stat.test <-decimal(stat.test,p)
 p3<-ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
   geom_quasirandom(
     aes(fill = group_legend, shape = group_legend),
-    width = 0.2, size = 18, alpha = 0.75, stroke = 2.5, color = "black",na.rm = TRUE
+    width = 0.2, size = 18, alpha = 0.75, stroke = 3, color = "black",na.rm = TRUE
   )+
   
   # geom_quasirandom( aes(fill = group_legend, shape = group_legend),stroke=2.5,width = 0.2, shape = 21,size = 18,alpha = 0.75,color="black", na.rm = TRUE) +
@@ -811,9 +854,9 @@ p3<-ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
     data = geom_means,
     aes(x = x_value, y = Geometric_mean, ymin = ymin, ymax = ymax),
     position = position_dodge(width = 0.75),
-    width = 0.2,
-    linewidth=1,
-    size = 0.5,
+    width = 0.25,
+    linewidth=4.5,
+    size = 4.5,
     color = "gray20"
   )+
   ###################################Modify the geom_segment call###########################
@@ -822,7 +865,7 @@ geom_segment(
   data = geom_segment_data,
   aes(x = x, xend = xend, y = y, yend = yend),
   position = position_dodge(width = 1),
-  color = "black", size = 1.8
+  color = "black", size = 5.5
 )+ 
   stat_pvalue_manual(
     stat.test,
@@ -835,8 +878,11 @@ geom_segment(
     fontface="bold"
     
   )+
-  annotate("text", x = c(1,2), y = c(30000,30000) , 
-           label = paste(c("153","150(1.02x)")),size=14,fontface="bold")
+  geom_text(
+    data = geom_means,
+    aes(x = x_value, y = 30000, label = Fold_change_label),
+    inherit.aes = FALSE, size = 14, fontface = "bold"
+  )
 
 
 #####################histogram###############################
@@ -954,7 +1000,7 @@ p3 / p2 + plot_layout(heights = c(4, 1.5))
 
 
 #saving the plots
-ggsave(file.path(output_dir, "Figure_S2_combined_Prior_infection.png"),  width = 26, height = 30, dpi = 600, bg = "white")
+ggsave(file.path(output_dir, "Figure_S5A.png"),  width = 26, height = 30, dpi = 600, bg = "white")
 
 
 
@@ -1015,16 +1061,16 @@ geom_means <- df_long %>%
 
 column <- "x_value"
 reference <- "no prior-infection"
-# Define reference and compute reciprocal fold changes
+# Report the inverse when the prior-infection GMT is below the reference GMT.
 geom_means <- geom_means %>%
   # group_by(Vaccine) %>%
   mutate(
     Ref_mean = Geometric_mean[!!sym(column) == reference],
     Fold_change_raw = Geometric_mean / Ref_mean,
-    Fold_change = ifelse(Fold_change_raw < 1, 1/Fold_change_raw, Fold_change_raw),
+    Fold_change = if_else(Fold_change_raw < 1, 1 / Fold_change_raw, Fold_change_raw),
     Fold_change_label = ifelse(!!sym(column) == reference,
                                paste0(round(Geometric_mean,0)),
-                               paste0(round(Geometric_mean,0)," (",round(Fold_change,2),"x)"))
+                               paste0(round(Geometric_mean,0), sprintf(" (%.2fx)", Fold_change)))
   ) %>%
   ungroup()
 
@@ -1045,14 +1091,14 @@ stat.test <- df_long %>%
 stat.test <-decimal(stat.test,p)
 #stat.test <- stat.test%>% mutate(p2= round(p,2),label=paste0("p -",nsmall=2)) #created a column that rounds up 
 geom_segment_data <- data.frame(
-  x =c(1.1,
-       (1.11+1)
+  x =c(1.07,
+       (1.075+1)
   ), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
-  xend = c(0.89,(0.89+1)),
-  y =  c(131, 180),    # Ensure this is of the same length as x
-  yend =  c(131, 180),
-  FRNT50_VALUE_TYPE=c("D614G"), x_value=c("no Prior infection (PWoH)","Prior infection (PWoH)")
-)
+  xend = c(0.92,(0.925+1)),
+  FRNT50_VALUE_TYPE=c("D614G"), x_value=c("no prior-infection", "prior-infection")
+) %>%
+  left_join(select(geom_means, x_value, Geometric_mean), by = "x_value") %>%
+  mutate(y = Geometric_mean, yend = Geometric_mean)
 
 # geom_segment_data <- data.frame(
 #   x =c(1.1,
@@ -1155,7 +1201,7 @@ stat.test <-decimal(stat.test,p)
 
 ################################plotting the graph##############################################
 p5<-ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
-  geom_quasirandom( aes(fill = group_legend, shape = group_legend),stroke=2.5,width = 0.2, shape = 21,size = 18,alpha = 0.75,color="black", na.rm = TRUE) +
+  geom_quasirandom( aes(fill = group_legend, shape = group_legend),stroke=3,width = 0.2, shape = 21,size = 18,alpha = 0.75,color="black", na.rm = TRUE) +
   # geom_jitter(
   #   aes(fill = group_legend),
   #   width = 0.15,     # controls horizontal spread
@@ -1226,9 +1272,8 @@ p5<-ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
     data = geom_means,
     aes(x = x_value, y = Geometric_mean, ymin = ymin, ymax = ymax),
     position = position_dodge(width = 0.75),
-    width = 0.2,
-    linewidth=1,
-    size = 0.5,
+    width = 0.25,
+    size = 4.5,
     color = "gray20"
   )+#this overides the size of the legend circles+
   ###################################Modify the geom_segment call###########################
@@ -1237,7 +1282,7 @@ geom_segment(
   data = geom_segment_data,
   aes(x = x, xend = xend, y = y, yend = yend),
   position = position_dodge(width = 1),
-  color = "black", size = 1.8
+  color = "black", size = 5.5
 )+ 
   stat_pvalue_manual(
     stat.test,
@@ -1250,8 +1295,11 @@ geom_segment(
     fontface="bold"
     
   )+
-  annotate("text", x = c(1,2), y = c(30000,30000) , 
-           label = paste(c("153","150(1.02x)")),size=14,fontface="bold")
+  geom_text(
+    data = geom_means,
+    aes(x = x_value, y = 30000, label = Fold_change_label),
+    inherit.aes = FALSE, size = 14, fontface = "bold"
+  )
 
 
 p6<-ggplot(Count_values, aes(x = dat2, y = non_responder_perc, fill =dat2))+
@@ -1293,7 +1341,7 @@ p5 / p6 + plot_layout(heights = c(4, 1.5))
 
 
 #saving the plots
-ggsave(file.path(output_dir, "Figure_4_NO_HIV_combined_Prior_infection.png"),  width = 24, height = 30, dpi = 900, bg = "white")
+ggsave(file.path(output_dir, "Figure_S4A.png"),  width = 24, height = 30, dpi = 900, bg = "white")
 
 #####################################VERSION 3a##################################################
 
@@ -1363,10 +1411,11 @@ geom_means <- geom_means %>%
   mutate(
     Ref_mean = Geometric_mean[!!sym(column) == reference],
     Fold_change_raw = Geometric_mean / Ref_mean,
-    Fold_change = ifelse(Fold_change_raw < 1, 1/Fold_change_raw, Fold_change_raw),
+    Fold_change = if_else(Fold_change_raw < 1, 1 / Fold_change_raw, Fold_change_raw),
     Fold_change_label = ifelse(!!sym(column) == reference,
-                               paste0(round(Geometric_mean,0)),
-                               paste0(round(Geometric_mean,0)," (",round(Fold_change,2),"x)"))
+                               trimws(formatC(Geometric_mean, digits = 3, format = "fg")),
+                               paste0(trimws(formatC(Geometric_mean, digits = 3, format = "fg")),
+                                      sprintf(" (%.2fx)", Fold_change)))
   ) %>%
   ungroup()
 # Define reference group ("HIV -" per vaccine)
@@ -1416,15 +1465,11 @@ stat.test <-decimal(stat.test,p)
 geom_segment_data <- data.frame(
   x =c((1.11-0.038),(1.11-0.038),(1.11-0.038),(1.11-0.038)), # remember to concatenate the graph points[eg. c(0.1,0.2,0.3)]
   xend = c((0.89+0.04),(0.89+0.04),(0.89+0.04),(0.89+0.04)),
-  y =   c(147,188,98, 101),    #=Geometric mean, Ensure this is of the same size as x, in terms of matrix size [n][n]
-  yend =   c(147,188,98,101),
   x_value=c("no prior-infection"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
 )
 geom_segment_data_2 <- data.frame(
   x =c((2.11-0.05),(2.11-0.05),(2.1-0.05),(2.1-0.05)), # remmeber to concatenate the graph points[eg. c(0.1,0.2,0.3)]
   xend = c((1.9+0.04),(1.9+0.04),(1.9+0.04),(1.9+0.04)),
-  y =  c(499,396,137,49),    # Ensure this is of the same length as x
-  yend =  c(499,396,137,49),
   x_value=c("prior-infection"), Vaccine=c("BNT162b2","Ad26.COV2.S","ChAdOx1-S","CoronaVac")
 )
 
@@ -1440,7 +1485,6 @@ geom_segment_data_2$Vaccine <- factor(geom_segment_data$Vaccine, levels = c("BNT
 annotation_df <- data.frame(
   x = c(1, 1.3,2,2.3),                        # x positions for each annotation
   y = c(55000,1,55000,1),                # y positions for each annotation
-  label = c("147","(n= 26)","499(3.41x)","(n= 2)"),                 # labels for each point
   Vaccine = "BNT162b2",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")  # specify FRNT50 type
 )
@@ -1451,7 +1495,6 @@ annotation_df$x_value <- factor(annotation_df$x_value, levels =  c("no prior-inf
 annotation_df_1 <- data.frame(
   x = c(1, 1.3,2,2.3),                       # x positions for each annotation
   y = c(55000,1,55000,1),               # y positions for each annotation
-  label = c("188","(n= 28)","396(2.11x)","(n=12)"),            # labels for each point
   Vaccine = "Ad26.COV2.S",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")
 )
@@ -1462,7 +1505,6 @@ annotation_df_1$x_value <- factor(annotation_df_1$x_value, levels =  c("no prior
 annotation_df_2 <- data.frame(
   x = c(1, 1.3,2,2.3),                        # x positions for each annotation
   y = c(55000,1,55000,1),                # y positions for each annotation
-  label = c("98","(n=32)","137 (1.39x)","(n=9)"),            # labels for each point
   Vaccine = "ChAdOx1-S",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")
 )
@@ -1473,7 +1515,6 @@ annotation_df_2$x_value <- factor(annotation_df_2$x_value, levels =  c("no prior
 annotation_df_3 <- data.frame(
   x = c(1, 1.3,2,2.3),                       # x positions for each annotation
   y = c(55000,1,55000,1),               # y positions for each annotation
-  label = c("101","(n= 32)", "49(2.05x)","(n= 7)"),              # labels for each point
   Vaccine = "CoronaVac",            # specify vaccine facet (change as needed)
   x_value = c("no prior-infection", "no prior-infection","prior-infection", "prior-infection")
 )
@@ -1482,6 +1523,13 @@ annotation_df_3$Vaccine <- factor(annotation_df_3$Vaccine, levels = c("BNT162b2"
 annotation_df_3$x_value <- factor(annotation_df_3$x_value, levels =  c("no prior-infection","prior-infection"))
 
 
+
+geom_segment_data <- set_gmt_segment(geom_segment_data, geom_means)
+geom_segment_data_2 <- set_gmt_segment(geom_segment_data_2, geom_means)
+annotation_df <- set_gmt_annotation(annotation_df, geom_means, df_long)
+annotation_df_1 <- set_gmt_annotation(annotation_df_1, geom_means, df_long)
+annotation_df_2 <- set_gmt_annotation(annotation_df_2, geom_means, df_long)
+annotation_df_3 <- set_gmt_annotation(annotation_df_3, geom_means, df_long)
 
 # Create a combined group variable
 df_long <- df_long %>%
@@ -1520,7 +1568,7 @@ stat.test <-decimal(stat.test,p)
 ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
   geom_quasirandom(
     aes(fill =  group_legend, shape = group_legend),
-    width = 0.2, size = 8, alpha = 0.8, stroke = 1.5, color = "black"
+    width = 0.2, size = 8, alpha = 0.8, stroke = 0.8, color = "black"
   ) +
   # geom_jitter(
   #   aes(fill = dat2, name=NULL),
@@ -1574,41 +1622,41 @@ ggplot(df_long, aes(x = x_value, y = FRNT50_Value)) +
   # 
   # scale_fill_manual(
   #   values = colours2,name=NULL)+
-   guides(fill = guide_legend(override.aes = list(size = 6)),
-          shape = guide_legend(override.aes = list(size = 6)))+
+   guides(fill = guide_legend(override.aes = list(size = 12, stroke = 0.5)),
+          shape = guide_legend(override.aes = list(size = 12)))+
   geom_errorbar(
     data = geom_means,
     aes(x = x_value, y = Geometric_mean, ymin = ymin, ymax = ymax),
     position = position_dodge(width = 0.75),
-    width = 0.2,
-    linewidth=1,
-    size = 0.5,
+    width = 0.37,
+    linewidth=1.6,
+    size = 1.6,
     color = "gray20"
   )+
-  guides(fill = guide_legend(override.aes = list(size = 6)),
-         shape = guide_legend(override.aes = list(size = 6)))+
+  guides(fill = guide_legend(override.aes = list(size = 12, stroke = 0.5)),
+         shape = guide_legend(override.aes = list(size = 12)))+
   geom_errorbar(
     data = geom_means,
     aes(x = x_value, y = Geometric_mean, ymin = ymin, ymax = ymax),
     position = position_dodge(width = 0.75),
-    width = 0.2,
-    size = 0.5,
+    width = 0.37,
+    size = 1.6,
     color = "gray20"
   )+
-  guides(  fill = guide_legend(override.aes = list(size = 6)),
-           shape = guide_legend(override.aes = list(size = 6))) + #this overides the size of the legend circles+
+  guides(  fill = guide_legend(override.aes = list(size = 12, stroke = 0.5)),
+           shape = guide_legend(override.aes = list(size = 12))) + #this overides the size of the legend circles+
   ###################################Modify the geom_segment call###########################
 geom_segment(
   data = geom_segment_data,
   aes(x = x, xend = xend, y = y, yend = yend),
   position = position_dodge(width = 0.75),
-  color = "black", size = 1.2
+  color = "black", size = 1.1
 )+
   geom_segment(
     data = geom_segment_data_2,
     aes(x = x, xend = xend, y = y, yend = yend),
     position = position_dodge(width = 0.75),
-    color = "black", size = 1.2
+    color = "black", size = 1.1
   )+
   
   ####################create the text on each facet graph########################
@@ -1638,7 +1686,7 @@ geom_text(
                      fontface="bold")
 
 #saving the plots
-ggsave(file.path(output_dir, "Figure_4_NO_HIV_combined_Prior_infection_facet.png"), width = 14.5, height = 13, dpi = 900, bg = "white")
+ggsave(file.path(output_dir, "Figure_S4B.png"), width = 14.5, height = 13, dpi = 900, bg = "white")
 
 # Count_long <- Count_values %>%
 #   pivot_longer(
@@ -1779,4 +1827,4 @@ ggplot(count_values, aes(x = dat2, y = non_responder_perc, fill = dat2))+
 
 
 #saving the plots
-ggsave(file.path(output_dir, "Figure_4B_Histogram_non_responders_NO_HIV_combined_Prior_infection_facet.png"),  width = 13, height = 14, dpi = 900, bg = "white")
+ggsave(file.path(output_dir, "Figure_S4C.png"),  width = 13, height = 14, dpi = 900, bg = "white")

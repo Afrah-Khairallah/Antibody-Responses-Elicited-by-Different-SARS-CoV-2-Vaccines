@@ -1,3 +1,16 @@
+# =============================================================================
+# Variant and vaccine heatmaps for SARS-CoV-2 neutralization.
+# Uses the combined variant panel to summarize D614G, Beta, Delta, and JN.1 GMTs.
+# Output:       outputs/figures/Figure_7_Variant_&_vaccine_Heatmaps.png
+#
+# Author:       Shannon Ramkistan
+# Date:         16 December 2026 (header updated)
+# R version:    4.5.2 (syntax checked)
+# Run from:     Run this script directly in R or RStudio.
+#               Uses the input and output paths configured in 00_setup.R.
+# Data:         data/processed/microneutralisation_master.csv (private).
+# =============================================================================
+
 # SCATTER PLOTS BY MONTHS OF VACCINATION
 ## Remove variables in global environment
 rm(list = ls())
@@ -18,11 +31,21 @@ rm(list = ls())
 
 ## Import packages
 pacman::p_load(scales,ggpubr,psych,tidyr,dplyr, ggplot2, ggthemes, grid, rstatix, ggpubr,vioplot,patchwork)
-setwd("C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/data/processed")
-output_dir <- "C:/Users/Shannon.Ramkistan/OneDrive - AHRI/Project_wokflows/SARS_COV_2/outputs/figures/Figure_7"
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+source(local({
+  sourced <- Filter(Negate(is.null), lapply(sys.frames(), function(frame) frame$ofile))
+  command_file <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  script_paths <- c(rev(unlist(sourced)), command_file[command_file != "-"])
+  candidates <- c(
+    file.path(dirname(script_paths), "00_setup.R"),
+    "00_setup.R",
+    file.path("scripts", "00_setup.R")
+  )
+  existing <- candidates[file.exists(candidates)]
+  if (!length(existing)) stop("Cannot locate scripts/00_setup.R.")
+  normalizePath(existing[[1L]], winslash = "/", mustWork = TRUE)
+}), local = TRUE)
 #####################Extract data(I/O files)###########################################################################
-dat<-read.csv("microneutralisation_master.csv", fileEncoding = "UTF-8-BOM")
+dat<-read.csv(master_data_file(), fileEncoding = "UTF-8-BOM")
 #select(Vaccine, D614G,cov_q18_covid_diagno,cov_18c_whendiagnosis,) %>%
 dat <- dat %>%
   mutate(Vaccine = if_else(Vaccine == "Pfizer","BNT162b2",
@@ -339,9 +362,6 @@ p2<-ggplot(geom_means, aes(x = FRNT50_VALUE_TYPE, y = Vaccine, fill = Geometric_
   theme_Publication() +
   theme(
     plot.title=element_blank(),
-    axis.title.x = element_blank(),
-    axis.text.x  = element_blank(),
-    axis.ticks.x = element_blank(),
     
     axis.title.y = element_blank(),   # remove y title
     axis.text.y  = element_blank(),   # remove y text
